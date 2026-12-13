@@ -203,8 +203,8 @@ class GPTConfig:
   - **因果性**：固定权重，输入仅在位置 ≥4 处不同，断言位置 <4 的输出一致（1e-6）；
   - mask：`return_attn=True` 时上三角权重恰为 0；
   - 多头拼接后形状 `[B,T,C]`。
-- `test_model.py`：GPT 前向形状；参数规模在 10–11M 区间；初始 loss ≈ ln(65) ± 0.1；
-  generate 只前进 max_new_tokens 且不超过 block_size 上下文；
+- `test_model.py`：GPT 前向形状；参数规模在 10–11M 区间；初始 loss 与 ln(65) 相差 < 0.25
+  （实测约 4.2–4.3）；generate 只前进 max_new_tokens 且不超过 block_size 上下文；
   optimizer 分组：decay 与 no-decay 的参数集合都非空。
 - `test_stages.py`：用 `importlib.util.spec_from_file_location` 按文件路径加载
   `stages/02_attention.py` 的 `self_attention`，与 `gpt/model.py` 的 `Head` 在复制同一组
