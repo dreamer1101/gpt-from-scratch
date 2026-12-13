@@ -11,6 +11,9 @@ DATA_URL = (
 XIYOUJI_ZIP_URL = (
     "https://codeload.github.com/gazhikaba/xiyouji_txt/zip/refs/heads/master"
 )
+CLASSICS_ZIP_URL = (
+    "https://codeload.github.com/tennessine/corpus/zip/refs/heads/master"
+)
 DEFAULT_PATH = Path("input.txt")
 
 

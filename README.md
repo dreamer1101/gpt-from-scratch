@@ -3,7 +3,8 @@
 从零手写一个 decoder-only Transformer（GPT 结构），包含**英文版与中文版**两个模型：
 
 - 英文：tiny Shakespeare 字符级语料（vocab 65），3000 步训到 **val loss 1.4849**；
-- 中文：《西游记》100 回（725,943 字，vocab 4,427），3000 步训到 **val loss 4.2816**（最优 checkpoint）。
+- 中文：《西游记》单书（725,943 字，vocab 4,427）**val loss 4.2816**；
+  扩语料三书合计（2,191,647 字，vocab 5,985）**val loss 4.2585**。
 
 核心层全部手写，没用 `nn.MultiheadAttention`、`nn.Transformer*`、`nn.LayerNorm` 或 HuggingFace。
 
@@ -34,6 +35,13 @@ python -m gpt.train --data xiyouji.txt --dropout 0.2 --weight_decay 0.2 --save_b
     --out ckpt/model_zh.pt --log docs/train_log_zh.json --plot docs/loss_zh.png
 python -m gpt.sample --ckpt ckpt/model_zh_best.pt --prompt "却说" --max_new_tokens 300 \
     --out docs/samples_zh.txt
+
+# 3c) 中文扩语料（三国+水浒+西游，约 219 万字）
+python scripts/build_classics.py
+python -m gpt.train --data classics.txt --dropout 0.2 --weight_decay 0.2 --save_best \
+    --out ckpt/model_classics.pt --log docs/train_log_classics.json --plot docs/loss_classics.png
+python -m gpt.sample --ckpt ckpt/model_classics_best.pt --prompt "玄德曰" --max_new_tokens 300 \
+    --out docs/samples_classics.txt
 
 # 4) 测试
 python -m pytest -q
@@ -76,9 +84,10 @@ gpt-from-scratch/
 ├── stages/              # 01–05 教学脚本（自包含，带断言）
 ├── tests/               # pytest：形状/因果性/数值等价/过拟合/训练 smoke/中文
 ├── docs/                # 中文讲解 + 数据流图 + loss 曲线 + 生成样例
-├── scripts/             # draw_dataflow.py、build_xiyouji.py
+├── scripts/             # draw_dataflow.py、build_xiyouji.py、build_classics.py
 ├── input.txt            # tiny Shakespeare（1,115,394 字符，vocab 65）
 ├── xiyouji.txt          # 《西游记》100 回（725,943 字符，vocab 4,427）
+├── classics.txt         # 三国+水浒+西游（2,191,647 字符，vocab 5,985）
 └── pytest.ini
 ```
 
@@ -98,14 +107,15 @@ AdamW（betas 0.9/0.95，wd 0.1），lr 3e-4 + warmup 200 + cosine，grad clip 1
 - [x] `docs/loss.png` 为实际训练曲线，`docs/train_log.json` 为逐步日志
 - [x] 六篇中文讲解文档 + 数据流图齐全
 
-**中文版（《西游记》）**
+**中文版（《西游记》→ 扩语料《三国演义》+《水浒传》+《西游记》）**
 
-- [x] 语料 725,943 字 / 100 回 / 4,427 个唯一字符，初始 loss 8.4601 ≈ ln(4427)
+- [x] 单书语料 725,943 字 / 100 回 / 4,427 个唯一字符，初始 loss 8.4601 ≈ ln(4427)
 - [x] 正则加强（dropout 0.2 / wd 0.2）训练 3000 步，**429 秒**，最优 val **4.2816**（step 1250）
 - [x] 生成文本具备《西游记》对白与章回体特征（见 `docs/samples_zh.txt`）
 - [x] 过拟合对照实验：baseline 最优 4.3079 / 最终 4.9165；正则版最优 4.2816 / 最终 4.5071
-- [ ] 设计目标 val < 4.0 **未达成**：72.6 万字对 4,427 字表偏小，3000 步≈68 遍语料，
-      详见 [docs/07](docs/07-中文版西游记.md) 第 3、6 节与后续扩语料方案
+- [x] 扩语料实验：三书合计 2,191,647 字（5,985 字表），3000 步 **506 秒**，val **4.2585** 且仍在下降
+- [ ] 设计目标 val < 4.0 **未达成**（4.2816 → 4.2585）：过拟合已被扩语料消除，剩余瓶颈是
+      训练总量与字表大小；详见 [docs/07](docs/07-中文版西游记.md) 第 3、6、7 节
 
 ## 设计文档与计划
 
