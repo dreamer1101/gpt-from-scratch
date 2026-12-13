@@ -57,3 +57,38 @@ def test_parameter_count():
     model = GPT(GPTConfig())
     n = sum(p.numel() for p in model.parameters())
     assert 10_000_000 <= n <= 11_000_000, n
+
+
+def test_generate_length():
+    torch.manual_seed(0)
+    model = GPT(small_config())
+    idx = torch.zeros(1, 5, dtype=torch.long)
+    out = model.generate(idx, max_new_tokens=7, temperature=1.0)
+    assert out.shape == (1, 12)
+
+
+def test_generate_beyond_block_size():
+    torch.manual_seed(0)
+    model = GPT(small_config(block_size=8))
+    idx = torch.zeros(1, 10, dtype=torch.long)  # 提示长度已超过 block_size
+    out = model.generate(idx, max_new_tokens=5)
+    assert out.shape == (1, 15)
+
+
+def test_generate_top_k_respected():
+    torch.manual_seed(0)
+    model = GPT(small_config())
+    idx = torch.zeros(1, 3, dtype=torch.long)
+    out = model.generate(idx, max_new_tokens=20, temperature=1.0, top_k=1)
+    assert out.shape == (1, 23)
+
+
+def test_optimizer_groups():
+    model = GPT(GPTConfig())
+    opt = model.configure_optimizers(weight_decay=0.1, lr=3e-4, betas=(0.9, 0.95))
+    assert len(opt.param_groups) == 2
+    decay, no_decay = opt.param_groups
+    assert decay["weight_decay"] == 0.1
+    assert no_decay["weight_decay"] == 0.0
+    assert all(p.dim() >= 2 for p in decay["params"])
+    assert all(p.dim() < 2 for p in no_decay["params"])
