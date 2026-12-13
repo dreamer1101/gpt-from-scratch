@@ -59,3 +59,37 @@ def test_train_smoke(tmp_path):
     assert set(ckpt) == {"model", "config", "chars"}
     assert ckpt["config"]["n_layer"] == 2
     assert "val" in result["final"]
+
+
+def test_generate_text_from_checkpoint(tmp_path):
+    from gpt.sample import generate_text, load_model
+    from gpt.train import train
+
+    class Args:
+        steps = 3
+        batch_size = 4
+        block_size = 16
+        n_layer = 2
+        n_head = 2
+        n_embd = 32
+        dropout = 0.0
+        lr = 1e-3
+        warmup = 1
+        weight_decay = 0.0
+        eval_interval = 2
+        eval_iters = 1
+        device = "cpu"
+        seed = 0
+        data = "input.txt"
+        out = str(tmp_path / "m.pt")
+        log = str(tmp_path / "l.json")
+        plot = str(tmp_path / "p.png")
+
+    train(Args())
+    model, tokenizer = load_model(tmp_path / "m.pt")
+    text = generate_text(
+        model, tokenizer, prompt="ROMEO:", max_new_tokens=20, temperature=1.0, seed=0
+    )
+    assert text.startswith("ROMEO:")
+    assert len(text) == len("ROMEO:") + 20
+    assert all(c in tokenizer.stoi for c in text)
