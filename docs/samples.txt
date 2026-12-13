@@ -1,0 +1,31 @@
+--- sample 1 (T=0.8, top_k=50) ---
+ROMEO:
+O sweet prince, worthy drops with those writing
+That too the other spiles of heaven and so their
+That within breathes: for our perbritation
+With our country's fair business are worse
+To lose that was word; aid up in breasts
+My body in the majesty of our enemies,
+Profits no more of their bones still were brown
+Their words souls in her lips to give them for peace
+With their affairs and bleeding of common in
+But this more of a thing patience, where I think
+I shall not be the prince. Therefore, the
+
+--- sample 2 (T=0.8, top_k=50) ---
+ROMEO:
+A common that I would all to bed thee and all thee
+Of presence puts myself; it may should be content
+To be left the wagt and sweet soldiers consent
+That our absence commands, with revoking country.
+
+BENVOLIO:
+Madam, as you have done to the heart curse of you,
+Whom you have seen the senate, to have got
+Of my good estation. Live love the heavens
+I see thee at thy shame and fault, and go begn.
+
+ROMEO:
+A gentle cannot speak: but I will set myself.
+The means that wants thou wilt shalt be served
+Sore
