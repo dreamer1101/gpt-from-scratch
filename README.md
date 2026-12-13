@@ -1,8 +1,11 @@
-# 从零实现 GPT（tiny Shakespeare）
+# 从零实现 GPT（tiny Shakespeare + 中文《西游记》）
 
-从零手写一个 decoder-only Transformer（GPT 结构），在 tiny Shakespeare 字符级语料上训练
-到 **val loss 1.4849**，并生成莎剧风格文本。核心层全部手写，没用 `nn.MultiheadAttention`、
-`nn.Transformer*`、`nn.LayerNorm` 或 HuggingFace。
+从零手写一个 decoder-only Transformer（GPT 结构），包含**英文版与中文版**两个模型：
+
+- 英文：tiny Shakespeare 字符级语料（vocab 65），3000 步训到 **val loss 1.4849**；
+- 中文：《西游记》100 回（725,943 字，vocab 4,427），3000 步训到 **val loss 4.2816**（最优 checkpoint）。
+
+核心层全部手写，没用 `nn.MultiheadAttention`、`nn.Transformer*`、`nn.LayerNorm` 或 HuggingFace。
 
 ## 环境
 
@@ -22,8 +25,15 @@ python -m gpt.data
 # 2) 训练（默认 3000 步，约 8–15 分钟）
 python -m gpt.train
 
-# 3) 生成
+# 3) 生成（英文）
 python -m gpt.sample --prompt "ROMEO:" --max_new_tokens 500
+
+# 3b) 中文版：生成语料（首次）→ 训练 → 生成
+python scripts/build_xiyouji.py
+python -m gpt.train --data xiyouji.txt --dropout 0.2 --weight_decay 0.2 --save_best \
+    --out ckpt/model_zh.pt --log docs/train_log_zh.json --plot docs/loss_zh.png
+python -m gpt.sample --ckpt ckpt/model_zh_best.pt --prompt "却说" --max_new_tokens 300 \
+    --out docs/samples_zh.txt
 
 # 4) 测试
 python -m pytest -q
@@ -50,6 +60,7 @@ python stages/05_gpt.py         # 组装，打印全链路形状
 | [docs/04-残差-LayerNorm-FFN-位置编码.md](docs/04-残差-LayerNorm-FFN-位置编码.md) | block 其余零件 |
 | [docs/05-GPT组装与生成.md](docs/05-GPT组装与生成.md) | 生成、采样参数、权重共享 |
 | [docs/06-调参与常见坑.md](docs/06-调参与常见坑.md) | 不收敛时先查什么 |
+| [docs/07-中文版西游记.md](docs/07-中文版西游记.md) | 中文语料、词表、过拟合对照实验与生成样例 |
 
 ## 目录结构
 
@@ -63,10 +74,11 @@ gpt-from-scratch/
 │   ├── train.py         # 训练循环、eval、checkpoint、loss 曲线
 │   └── sample.py        # 生成
 ├── stages/              # 01–05 教学脚本（自包含，带断言）
-├── tests/               # pytest：形状/因果性/数值等价/过拟合/训练 smoke
+├── tests/               # pytest：形状/因果性/数值等价/过拟合/训练 smoke/中文
 ├── docs/                # 中文讲解 + 数据流图 + loss 曲线 + 生成样例
-├── scripts/             # draw_dataflow.py
+├── scripts/             # draw_dataflow.py、build_xiyouji.py
 ├── input.txt            # tiny Shakespeare（1,115,394 字符，vocab 65）
+├── xiyouji.txt          # 《西游记》100 回（725,943 字符，vocab 4,427）
 └── pytest.ini
 ```
 
@@ -77,12 +89,23 @@ AdamW（betas 0.9/0.95，wd 0.1），lr 3e-4 + warmup 200 + cosine，grad clip 1
 
 ## 验收结果（本机实测）
 
-- [x] `python -m pytest -q` → **22 passed**
+**英文版（tiny Shakespeare）**
+
+- [x] `python -m pytest -q` → **26 passed**（英文 22 + 中文 4）
 - [x] `stages/01–05` 五个脚本断言全部通过
 - [x] 正式训练 3000 步，**508 秒**，最终 val loss **1.4849**（初始 4.2155 ≈ ln65）
 - [x] 生成文本具备莎剧格式与词汇（见 `docs/samples.txt`）
 - [x] `docs/loss.png` 为实际训练曲线，`docs/train_log.json` 为逐步日志
-- [x] 六个中文讲解文档 + 数据流图齐全
+- [x] 六篇中文讲解文档 + 数据流图齐全
+
+**中文版（《西游记》）**
+
+- [x] 语料 725,943 字 / 100 回 / 4,427 个唯一字符，初始 loss 8.4601 ≈ ln(4427)
+- [x] 正则加强（dropout 0.2 / wd 0.2）训练 3000 步，**429 秒**，最优 val **4.2816**（step 1250）
+- [x] 生成文本具备《西游记》对白与章回体特征（见 `docs/samples_zh.txt`）
+- [x] 过拟合对照实验：baseline 最优 4.3079 / 最终 4.9165；正则版最优 4.2816 / 最终 4.5071
+- [ ] 设计目标 val < 4.0 **未达成**：72.6 万字对 4,427 字表偏小，3000 步≈68 遍语料，
+      详见 [docs/07](docs/07-中文版西游记.md) 第 3、6 节与后续扩语料方案
 
 ## 设计文档与计划
 

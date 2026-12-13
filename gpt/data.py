@@ -8,6 +8,9 @@ DATA_URL = (
     "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/"
     "tinyshakespeare/input.txt"
 )
+XIYOUJI_ZIP_URL = (
+    "https://codeload.github.com/gazhikaba/xiyouji_txt/zip/refs/heads/master"
+)
 DEFAULT_PATH = Path("input.txt")
 
 
@@ -28,6 +31,28 @@ def download_if_missing(path: Path = DEFAULT_PATH) -> Path:
 
 def read_text(path: Path = DEFAULT_PATH) -> str:
     return download_if_missing(path).read_text(encoding="utf-8")
+
+
+def fetch_bytes(url: str, timeout: float = 120.0) -> bytes:
+    """下载 URL 内容，失败时给出带 URL 的明确错误。"""
+    request = urllib.request.Request(url, headers={"User-Agent": "gpt-from-scratch"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as resp:
+            return resp.read()
+    except Exception as exc:
+        raise RuntimeError(f"下载失败：{url}\n{exc}") from exc
+
+
+def download_corpus(
+    url: str, path: Path = DEFAULT_PATH, timeout: float = 120.0
+) -> Path:
+    """把 URL 内容保存到 path；文件已存在时直接返回，避免重复下载。"""
+    path = Path(path)
+    if path.exists():
+        return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(fetch_bytes(url, timeout=timeout))
+    return path
 
 
 def split_text(text: str, val_ratio: float = 0.1) -> tuple[str, str]:

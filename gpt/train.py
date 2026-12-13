@@ -101,6 +101,10 @@ def train(args) -> dict:
     optimizer = model.configure_optimizers(
         weight_decay=args.weight_decay, lr=args.lr, betas=(0.9, 0.95)
     )
+    save_best = getattr(args, "save_best", False)
+    best_val, best_path = float("inf"), Path(args.out).with_name(
+        f"{Path(args.out).stem}_best.pt"
+    )
     log, start = [], time.time()
     for step in range(args.steps):
         lr = get_lr(step, args.lr, args.warmup, args.steps)
@@ -124,17 +128,30 @@ def train(args) -> dict:
                 f"step {step:4d} | train {stats['train']:.4f} | "
                 f"val {stats['val']:.4f} | lr {lr:.2e} | {time.time() - start:6.1f}s"
             )
+            if save_best and stats["val"] < best_val:
+                best_val = stats["val"]
+                save_checkpoint(model, config, tokenizer, best_path)
 
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    torch.save(
-        {"model": model.state_dict(), "config": asdict(config), "chars": tokenizer.chars},
-        args.out,
-    )
+    save_checkpoint(model, config, tokenizer, args.out)
     Path(args.log).parent.mkdir(parents=True, exist_ok=True)
     Path(args.log).write_text(json.dumps(log, indent=2), encoding="utf-8")
     if args.plot:
         plot_loss(log, args.plot)
-    return {"final": log[-1], "ckpt": args.out}
+    return {
+        "final": log[-1],
+        "ckpt": args.out,
+        "best_val": best_val if save_best else None,
+        "best_ckpt": str(best_path) if save_best else None,
+    }
+
+
+def save_checkpoint(model, config, tokenizer, path) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(
+        {"model": model.state_dict(), "config": asdict(config), "chars": tokenizer.chars},
+        path,
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -157,6 +174,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", type=str, default="ckpt/model.pt")
     p.add_argument("--log", type=str, default="docs/train_log.json")
     p.add_argument("--plot", type=str, default="docs/loss.png")
+    p.add_argument(
+        "--save_best", action="store_true", help="额外保存 val loss 最优的 checkpoint"
+    )
     return p
 
 

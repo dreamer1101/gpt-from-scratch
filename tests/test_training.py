@@ -1,3 +1,4 @@
+import json
 import time
 
 import torch
@@ -93,3 +94,36 @@ def test_generate_text_from_checkpoint(tmp_path):
     assert text.startswith("ROMEO:")
     assert len(text) == len("ROMEO:") + 20
     assert all(c in tokenizer.stoi for c in text)
+
+
+def test_train_saves_best_checkpoint(tmp_path):
+    from gpt.train import train
+
+    class Args:
+        steps = 5
+        batch_size = 4
+        block_size = 16
+        n_layer = 2
+        n_head = 2
+        n_embd = 32
+        dropout = 0.0
+        lr = 1e-3
+        warmup = 1
+        weight_decay = 0.0
+        eval_interval = 2
+        eval_iters = 2
+        device = "cpu"
+        seed = 0
+        data = "input.txt"
+        out = str(tmp_path / "model.pt")
+        log = str(tmp_path / "log.json")
+        plot = str(tmp_path / "loss.png")
+        save_best = True
+
+    result = train(Args())
+    best = tmp_path / "model_best.pt"
+    assert best.exists(), "开启 save_best 后应额外保存 val 最优的 checkpoint"
+    ckpt = torch.load(best, map_location="cpu", weights_only=True)
+    assert set(ckpt) == {"model", "config", "chars"}
+    logged = json.loads((tmp_path / "log.json").read_text(encoding="utf-8"))
+    assert result["best_val"] == min(r["val"] for r in logged)
